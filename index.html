@@ -80,6 +80,31 @@ function loop(t){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-</script>
+</script
+>
+  
 </body>
+  <script>
+let ac,ps=0,pj=0,po=true;
+addEventListener('pointerdown',()=>{
+  ac=ac||new AudioContext();ac.resume();
+});
+function beep(f,d,type){
+  if(!ac)return;
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type=type||'sine';o.frequency.value=f;
+  g.gain.value=0.2;
+  g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);
+  o.connect(g);g.connect(ac.destination);
+  o.start();o.stop(ac.currentTime+d);
+}
+function watch(){
+  if(score>ps)beep(900,0.15);
+  if(jump>pj)beep(450,0.2,'triangle');
+  if(over&&!po)beep(120,0.5,'sawtooth');
+  ps=score;pj=jump;po=over;
+  requestAnimationFrame(watch);
+}
+watch();
+  </script>
 </html>
