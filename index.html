@@ -24,11 +24,25 @@ function size(){
 }
 onresize=size;size();
 
-function beep(f,d,type){
+// المراحل: تتغير كل 10 جزرات
+const STAGES=[['النهار','#8ed8ff','#6cc04a','#ffd93b'],['الغروب','#ffb27a','#8fae45','#ff6b35'],['الليل','#24325e','#2f6b45','#f4f1d0']];
+// الأرانب: [الاسم، الجسم، الأرجل، الرأس، أعلى نتيجة لفتحه]
+const SKINS=[['الأبيض','#f4f4f8','#e8e8ee','#fff',0],['البني','#b5784a','#9c6238','#c98d5e',10],['الوردي','#ffa6c4','#f58cb0','#ffc0d6',20],['الذهبي','#ffc928','#e8ac00','#ffdc5e',40]];
+let skin=0,noteT=0,note=0;
+try{skin=+localStorage.getItem('rabbitSkin')||0}catch(e){}
+if(!SKINS[skin]||best<SKINS[skin][4])skin=0;
+const TUNE=[523,659,784,659,587,698,880,698,523,659,784,1047,988,784,659,587];
+const stage=()=>state==='start'?0:Math.floor(score/10)%3;
+function nextSkin(){
+  do{skin=(skin+1)%SKINS.length}while(best<SKINS[skin][4]);
+  try{localStorage.setItem('rabbitSkin',skin)}catch(e){}
+}
+
+function beep(f,d,type,vol){
   if(!ac)return;
   const o=ac.createOscillator(),g=ac.createGain();
   o.type=type||'sine';o.frequency.value=f;
-  g.gain.value=0.2;
+  g.gain.value=vol||0.2;
   g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d);
   o.connect(g);g.connect(ac.destination);
   o.start();o.stop(ac.currentTime+d);
@@ -50,7 +64,8 @@ function move(dx,dy){
 }
 c.addEventListener('pointerdown',e=>{
   try{ac=ac||new AudioContext();ac.resume()}catch(err){}
-  sx=e.clientX;sy=e.clientY;tapStart();
+  sx=e.clientX;sy=e.clientY;
+  if(state!=='play'&&sy>H*0.3+240)nextSkin();else tapStart();
 });
 c.addEventListener('pointerup',e=>move(e.clientX-sx,e.clientY-sy));
 onkeydown=e=>{
@@ -70,13 +85,14 @@ function text(t,a,b,s,col){
 }
 
 function scenery(top){
-  x.fillStyle='#8ed8ff';x.fillRect(0,0,W,top);
-  oval(W*0.85,H*0.09,28,28,'#ffd93b');
+  const st=STAGES[stage()];
+  x.fillStyle=st[1];x.fillRect(0,0,W,top);
+  oval(W*0.85,H*0.09,28,28,st[3]);
   for(let i=0;i<3;i++){
     const a=(i*W*0.45+dist*15)%(W+120)-60,b=H*(0.12+0.05*(i%2));
     oval(a,b,34,14,'#fff');oval(a+14,b-9,20,15,'#fff');oval(a-16,b-4,16,11,'#fff');
   }
-  x.fillStyle='#6cc04a';x.fillRect(0,top,W,H);
+  x.fillStyle=st[2];x.fillRect(0,top,W,H);
   x.fillStyle='#e8c07d';x.beginPath();
   x.moveTo(W*0.42,top);x.lineTo(W*0.58,top);x.lineTo(W*1.05,H);x.lineTo(-W*0.05,H);x.fill();
   // الأشجار على الجانبين تقترب من اللاعب
@@ -98,11 +114,12 @@ function rabbit(a,b,up){
   const s=Math.min(W/400,1.4),run=state==='play'&&up===0?Math.sin(dist*22):0;
   oval(a,b+34*s,32*s*(1-up/H),8*s,'rgba(0,0,0,.18)');
   x.save();x.translate(a,b-up-Math.abs(run)*6*s);x.scale(s,s);
-  oval(-17,26-run*8,11,15,'#e8e8ee');oval(17,26+run*8,11,15,'#e8e8ee');
-  oval(0,2,28,32,'#f4f4f8');
-  oval(-13,-58,8,27,'#f4f4f8',-0.18-run*0.08);oval(13,-58,8,27,'#f4f4f8',0.18+run*0.08);
+  const k=SKINS[skin];
+  oval(-17,26-run*8,11,15,k[2]);oval(17,26+run*8,11,15,k[2]);
+  oval(0,2,28,32,k[1]);
+  oval(-13,-58,8,27,k[1],-0.18-run*0.08);oval(13,-58,8,27,k[1],0.18+run*0.08);
   oval(-13,-58,4,19,'#ffb3c1',-0.18-run*0.08);oval(13,-58,4,19,'#ffb3c1',0.18+run*0.08);
-  oval(0,-28,22,20,'#fff');
+  oval(0,-28,22,20,k[3]);
   oval(0,18,12,12,'#fff');
   x.restore();
 }
@@ -112,7 +129,8 @@ function loop(t){
   const top=H*0.3,py=H*0.8;
   if(state!=='over')dist+=dt*(1+Math.min(time*0.015,1));
   if(state==='play'){
-    time+=dt;spawn-=dt;jump-=dt;
+    time+=dt;spawn-=dt;jump-=dt;noteT-=dt;
+    if(noteT<=0){noteT=0.24;beep(TUNE[note++%TUNE.length]/2,0.22,'triangle',0.06);}
     pos+=(lane-pos)*Math.min(1,dt*15);
     if(spawn<=0){
       spawn=Math.max(0.55,1.1-time*0.01);
@@ -134,7 +152,8 @@ function loop(t){
   sorted.filter(o=>o.p<=1).forEach(draw);
   rabbit(laneX(pos,1),py,jump>0?Math.sin((0.7-jump)/0.7*Math.PI)*H*0.15:0);
   sorted.filter(o=>o.p>1).forEach(draw);
-  text('🥕 '+score,W/2,40,32);
+  text('🥕 '+score,W/2,40,32,stage()===2?'#fff':'#000');
+  if(state==='play')text('مرحلة '+STAGES[stage()][0],W/2,76,18,stage()===2?'#fff':'#000');
   if(state!=='play'){
     const y=H*0.3;
     x.fillStyle='rgba(255,255,255,.92)';x.fillRect(20,y,W-40,230);
@@ -144,6 +163,11 @@ function loop(t){
     text('أعلى نتيجة: '+best,W/2,y+130,18);
     x.fillStyle='#ff8f00';x.fillRect(W/2-90,y+160,180,50);
     text(state==='start'?'ابدأ اللعب':'العب مرة أخرى',W/2,y+185,22,'#fff');
+  }
+  if(state!=='play'){
+    const n=SKINS.find(k=>best<k[4]);
+    text('المس هنا لتغيير الأرنب: '+SKINS[skin][0],W/2,H-50,16,'#000');
+    if(n)text('يُفتح '+n[0]+' عند '+n[4]+' جزرة',W/2,H-24,14,'#000');
   }
   requestAnimationFrame(loop);
 }
