@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دليل الأنمي</title>
+<style>
+body{margin:0;background:#12121c;color:#eee;font-family:sans-serif}
+header{position:sticky;top:0;background:#1d1d2e;padding:10px;display:flex;gap:6px}
+input{flex:1;min-width:0;padding:10px;border:0;border-radius:8px;font-size:16px}
+button,a.btn{background:#ff7a1a;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px;text-decoration:none}
+main{padding:10px}
+.card{display:flex;gap:10px;background:#1d1d2e;border-radius:10px;padding:8px;margin-bottom:10px}
+.card img{width:90px;height:130px;object-fit:cover;border-radius:8px}
+.info{flex:1;min-width:0}
+h3{margin:0 0 6px;font-size:16px;direction:ltr;text-align:right}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+p{margin:4px 0;font-size:13px;color:#bbb}
+footer{text-align:center;font-size:12px;color:#888;padding:12px}
+</style>
+</head>
+<body>
+<header>
+<input id="q" placeholder="اكتب اسم الأنمي بالإنجليزية" enterkeyhint="search">
+<button id="go">بحث</button>
+<button id="fav">⭐ قائمتي</button>
+</header>
+<main id="list"></main>
+<footer>البيانات من AniList</footer>
+<script>
+const list=document.getElementById('list'),q=document.getElementById('q');
+let favs={},showing='';
+try{favs=JSON.parse(localStorage.getItem('animeFavs'))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem('animeFavs',JSON.stringify(favs))}catch(e){}};
+function el(tag,text,parent,cls){
+  const e=document.createElement(tag);
+  if(text)e.textContent=text;
+  if(cls)e.className=cls;
+  if(parent)parent.appendChild(e);
+  return e;
+}
+function link(label,url,parent){
+  if(!/^https:\/\//.test(url))return;
+  const a=el('a',label,parent,'btn');a.href=url;a.target='_blank';a.rel='noopener';
+}
+function card(m){
+  const c=el('div','',list,'card');
+  el('img','',c).src=m.img;
+  const i=el('div','',c,'info');
+  el('h3',m.title,i);
+  el('p','التقييم: '+(m.score?m.score/10:'—')+' · الحلقات: '+(m.eps||'—'),i);
+  const r=el('div','',i,'row');
+  m.links.forEach(l=>link('▶ '+l.site,l.url,r));
+  if(!m.links.length)el('p','لا يوجد رابط مشاهدة رسمي مسجّل',i);
+  if(m.trailer)link('🎬 الإعلان','https://www.youtube.com/watch?v='+encodeURIComponent(m.trailer),r);
+  const b=el('button',favs[m.id]?'✖ حذف':'⭐ أضف',r);
+  b.onclick=()=>{
+    if(favs[m.id])delete favs[m.id];else favs[m.id]={...m,seen:0};
+    save();
+    if(showing==='favs')showFavs();else b.textContent=favs[m.id]?'✖ حذف':'⭐ أضف';
+  };
+  if(showing==='favs'){
+    const s=el('button','وصلت إلى الحلقة '+favs[m.id].seen+' (+1)',r);
+    s.onclick=()=>{favs[m.id].seen++;save();showFavs()};
+    if(favs[m.id].seen){
+      const d=el('button','−1',r);
+      d.onclick=()=>{favs[m.id].seen--;save();showFavs()};
+    }
+  }
+}
+function showFavs(){
+  showing='favs';list.textContent='';
+  const all=Object.values(favs);
+  if(!all.length)el('p','قائمتك فارغة، أضف أنمي من البحث',list);
+  all.forEach(card);
+}
+const QUERY=`query($search:String,$sort:[MediaSort]){Page(perPage:20){media(type:ANIME,search:$search,sort:$sort,isAdult:false,genre_not_in:["Ecchi","Hentai"]){id title{romaji english}coverImage{large}episodes averageScore trailer{id site}externalLinks{url site type}}}}`;
+let last=0;
+async function search(){
+  showing='search';
+  const n=++last,text=q.value.trim();
+  list.textContent='';el('p','جارٍ التحميل…',list);
+  try{
+    const res=await fetch('https://graphql.anilist.co',{method:'POST',
+      headers:{'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({query:QUERY,variables:text?{search:text,sort:['SEARCH_MATCH']}:{sort:['POPULARITY_DESC']}})});
+    if(!res.ok)throw new Error(res.status);
+    const media=(await res.json()).data.Page.media;
+    if(n!==last||showing!=='search')return;
+    list.textContent='';
+    if(!media.length)el('p','لا توجد نتائج',list);
+    media.forEach(m=>card({id:m.id,title:m.title.english||m.title.romaji,img:m.coverImage.large,
+      eps:m.episodes,score:m.averageScore,
+      trailer:m.trailer&&m.trailer.site==='youtube'?m.trailer.id:'',
+      links:(m.externalLinks||[]).filter(l=>l.type==='STREAMING').slice(0,3).map(l=>({site:l.site,url:l.url}))}));
+  }catch(e){
+    if(n!==last||showing!=='search')return;
+    list.textContent='';el('p','تعذّر التحميل، تأكد من الإنترنت ثم اضغط بحث',list);
+  }
+}
+document.getElementById('go').onclick=search;
+document.getElementById('fav').onclick=showFavs;
+q.onkeydown=e=>{if(e.key==='Enter')search()};
+search();
+</script>
+</body>
+</html>
