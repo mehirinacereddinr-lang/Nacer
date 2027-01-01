@@ -106,5 +106,14 @@ document.getElementById('fav').onclick=showFavs;
 q.onkeydown=e=>{if(e.key==='Enter')search()};
 search();
 </script>
+<button id="dubBtn" style="position:fixed;left:16px;bottom:16px;z-index:50;background:#ff7a1a;color:#fff;border:0;border-radius:30px;padding:14px 18px;font-size:16px">🎙️ مدبلج عربي</button>
+<div id="dubBox" style="display:none;position:fixed;inset:0;z-index:60;background:#12121cf5;color:#eee;padding:24px;overflow:auto;text-align:center;direction:rtl">
+<h2>أنمي مدبلج بالعربية</h2><p>مصادر رسمية وقانونية. بعض المحتوى يحتاج اشتراكاً.</p>
+<p><a target="_blank" rel="noopener" href="https://play.google.com/store/search?q=spacetoon%20go&c=apps">تطبيق Spacetoon Go</a></p>
+<p><a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=Spacetoon">سبيستون على يوتيوب (اختر القناة الموثقة ✔)</a></p>
+<p><a target="_blank" rel="noopener" href="https://www.netflix.com/search?q=anime">Netflix (اختر الصوت العربي إن توفر)</a></p>
+<button onclick="dubBox.style.display='none'" style="background:#ff7a1a;color:#fff;border:0;border-radius:10px;padding:12px 30px;font-size:16px">إغلاق</button></div>
+<style>#dubBox a{display:block;background:#1d1d2e;color:#fff;padding:16px;border-radius:12px;text-decoration:none}</style>
+<script>document.getElementById('dubBtn').onclick=function(){document.getElementById('dubBox').style.display='block'}</script>
 </body>
 </html>
